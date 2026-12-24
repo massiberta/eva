@@ -1,0 +1,44 @@
+# Segreti e configurazione locale
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+tokens/
+oauth_*.json
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Dati locali, audio e database
+data/
+logs/
+*.db
+*.sqlite*
+*.wav
+*.mp3
+*.ogg
+*.flac
+pgdata/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+node_modules/
+hud/node_modules/
+hud/dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

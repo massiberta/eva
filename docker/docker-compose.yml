@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: eva-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: eva
+      POSTGRES_PASSWORD: eva_dev_pass
+      POSTGRES_DB: eva_db
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - eva_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eva -d eva_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  eva_pgdata:
