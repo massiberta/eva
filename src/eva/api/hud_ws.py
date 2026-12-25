@@ -64,10 +64,22 @@ async def hud_websocket(websocket: WebSocket) -> None:
                 await _send_ws(websocket, {"type": "state", "state": "thinking"})
                 orchestrator = _get_orchestrator(websocket)
 
-                if orchestrator is None:
-                    reply = f"(stub) Ricevuto: {text}"
-                else:
-                    reply = await orchestrator.handle_text(text)
+                try:
+                    if orchestrator is None:
+                        reply = f"(stub) Ricevuto: {text}"
+                    else:
+                        reply = await orchestrator.handle_text(text)
+                except Exception as exc:
+                    logger.warning("hud_ws_orchestrator_failed", error=str(exc))
+                    await _send_ws(
+                        websocket,
+                        {
+                            "type": "assistant_message",
+                            "text": "Errore durante la generazione della risposta (verifica la configurazione LLM).",
+                        },
+                    )
+                    await _send_ws(websocket, {"type": "state", "state": "idle"})
+                    continue
 
                 await _send_ws(websocket, {"type": "state", "state": "speaking"})
                 await _send_ws(websocket, {"type": "assistant_message", "text": reply})
@@ -80,13 +92,21 @@ async def hud_websocket(websocket: WebSocket) -> None:
                     continue
 
                 orchestrator = _get_orchestrator(websocket)
-                if orchestrator is None:
-                    result_status = "executed" if approved else "cancelled"
-                else:
-                    resolved = await orchestrator.resolve_pending_action(action_id, approved)
-                    result_status = str(
-                        resolved.get("status") or ("executed" if approved else "cancelled")
+                try:
+                    if orchestrator is None:
+                        result_status = "executed" if approved else "cancelled"
+                    else:
+                        resolved = await orchestrator.resolve_pending_action(action_id, approved)
+                        result_status = str(
+                            resolved.get("status") or ("executed" if approved else "cancelled")
+                        )
+                except Exception as exc:
+                    logger.warning(
+                        "hud_ws_confirm_action_failed",
+                        action_id=action_id,
+                        error=str(exc),
                     )
+                    result_status = "error"
 
                 await _broadcast_or_send(
                     websocket,

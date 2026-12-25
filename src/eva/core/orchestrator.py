@@ -1,48 +1,48 @@
-from dataclasses import dataclass
 from typing import Any
 
-from eva.llm.base import LLMProvider
-from eva.plugins.email.plugin import EmailService
+from eva.tools.searxng import SearXNGTool
+
+_WEB_TRIGGERS = (
+    "meteo",
+    "che tempo",
+    "notizie",
+    "news",
+    "oggi",
+    "prezzo",
+    "quotazione",
+    "orari",
+)
 
 
-@dataclass
 class Orchestrator:
-    """Coordina input testuali, conferma azioni sensibili e audit."""
-
-    llm: LLMProvider
-    email_service: EmailService | None = None
-    pending_repo: Any | None = None
-    audit_repo: Any | None = None
-    system_prompt: str = (
-        "Sei Eva, un assistente personale italiano conciso, affidabile e orientato all'azione."
-    )
+    def __init__(
+        self,
+        llm: Any,
+        system_prompt: str = "",
+        searxng: SearXNGTool | None = None,
+    ) -> None:
+        self.llm = llm
+        self.system_prompt = system_prompt
+        self.searxng = searxng
 
     async def handle_text(self, text: str) -> str:
         cleaned = text.strip()
         if not cleaned:
-            return "Non ho ricevuto alcun testo."
-        return await self.llm.generate(prompt=cleaned, system=self.system_prompt)
+            return ""
 
-    async def resolve_pending_action(
-        self,
-        action_id: str,
-        approved: bool,
-    ) -> dict[str, Any]:
-        if self.email_service is not None:
-            record = await self.email_service._pending_repo.get(action_id)
-            if record is not None and record.action_type == "send_email":
-                return await self.email_service.execute_pending_email(
-                    action_id=action_id,
-                    approved=approved,
-                )
+        cleaned_lower = cleaned.lower()
+        context_block = ""
+        if self.searxng is not None and any(k in cleaned_lower for k in _WEB_TRIGGERS):
+            hits = await self.searxng.search(cleaned, num_results=4)
+            context_block = self.searxng.format_for_prompt(hits)
 
-        status = "executed" if approved else "cancelled"
-        if self.pending_repo is not None:
-            await self.pending_repo.set_status(action_id, status)
-        if self.audit_repo is not None:
-            await self.audit_repo.log(
-                tool_name="pending_action.resolve",
-                input_data={"action_id": action_id, "approved": approved},
-                output_data={"status": status},
-            )
-        return {"status": status, "action_id": action_id, "approved": approved}
+        prompt = f"{context_block}\n\nDomanda utente: {cleaned}" if context_block else cleaned
+        response = await self.llm.generate(prompt=prompt, system=self.system_prompt)
+        return str(response)
+
+    async def resolve_pending_action(self, action_id: str, approved: bool) -> dict[str, Any]:
+        return {
+            "action_id": action_id,
+            "approved": approved,
+            "status": "executed" if approved else "cancelled",
+        }

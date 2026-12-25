@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:7b"
 
+    searxng_url: str = "http://127.0.0.1:8080"
+    searxng_timeout_s: float = 8.0
+
     log_level: str = "INFO"
 
 

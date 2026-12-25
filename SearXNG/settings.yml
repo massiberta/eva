@@ -1,0 +1,17 @@
+mkdir -p ~/searxng && cat <<'EOF' > ~/searxng/settings.yml
+use_default_settings: true
+server:
+  secret_key: "cambia-questa-chiave-locale"
+  limiter: false
+search:
+  formats:
+    - html
+    - json
+EOF
+
+docker run -d \
+  --name searxng \
+  -p 127.0.0.1:8080:8080 \
+  -v ~/searxng:/etc/searxng:rw \
+  --restart unless-stopped \
+  searxng/searxng:latest
